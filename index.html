@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Search Mobile - Tra Cứu Đáp Án</title>
+    <title>Tra Cứu Câu Hỏi & Đáp Án</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <style>
@@ -19,7 +19,7 @@
             margin: 0;
             display: flex;
             justify-content: center;
-            align-items: flex-start; /* Ưu tiên hiển thị từ trên xuống trên mobile */
+            align-items: flex-start;
             padding: 15px;
         }
 
@@ -36,7 +36,7 @@
         h2 {
             color: #1f2937;
             text-align: center;
-            font-size: 20px;
+            font-size: 22px;
             margin-bottom: 20px;
         }
 
@@ -47,7 +47,7 @@
 
         .custom-file-upload {
             display: block;
-            padding: 15px;
+            padding: 14px;
             cursor: pointer;
             background: var(--primary-color);
             color: white;
@@ -55,17 +55,21 @@
             font-weight: 600;
             text-align: center;
             box-shadow: 0 4px 6px rgba(79, 70, 229, 0.3);
+            transition: 0.3s;
         }
 
-        /* Quan trọng: Sửa input để hỗ trợ mobile tốt hơn */
+        .custom-file-upload:active {
+            transform: scale(0.98);
+        }
+
         input[type="file"] {
             display: none;
         }
 
         textarea {
             width: 100%;
-            height: 120px;
-            padding: 12px;
+            height: 100px;
+            padding: 15px;
             border: 2px solid #e5e7eb;
             border-radius: 12px;
             font-size: 16px;
@@ -73,6 +77,11 @@
             resize: none;
             outline: none;
             margin-bottom: 15px;
+            transition: 0.3s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
         }
 
         .file-info {
@@ -82,37 +91,58 @@
             display: block;
         }
 
-        .item {
-            background: #f9fafb;
-            padding: 15px;
-            border-radius: 12px;
-            margin-bottom: 10px;
-            border-left: 4px solid var(--primary-color);
+        .result-box {
+            max-height: 450px;
+            overflow-y: auto;
         }
 
-        .ans-text {
+        .item {
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 1px solid #e5e7eb;
+            border-left: 5px solid var(--primary-color);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .q-text {
+            color: #6b7280;
+            font-size: 13px;
+            margin-bottom: 6px;
+            line-height: 1.4;
+            font-style: italic;
+        }
+
+        .a-text {
             color: #111827;
+            font-size: 17px;
             font-weight: 600;
+            line-height: 1.5;
             word-wrap: break-word;
         }
+
+        /* Thanh cuộn cho kết quả */
+        .result-box::-webkit-scrollbar { width: 4px; }
+        .result-box::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2>🔍 Tra Cứu Câu Hỏi</h2>
+    <h2>🔍 Tra Cứu Tự Động</h2>
     
     <div class="upload-section">
         <label for="uploadFile" class="custom-file-upload">
-            📂 Bấm để chọn file Excel
+            📂 Chọn file câu hỏi (Excel)
         </label>
         <input type="file" id="uploadFile" accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel">
-        <span id="fileNameDisplay" class="file-info">Hỗ trợ .xlsx và .xls</span>
+        <span id="fileNameDisplay" class="file-info">Chưa nạp dữ liệu</span>
     </div>
 
-    <textarea id="searchInput" placeholder="Dán văn bản cần tra vào đây..."></textarea>
+    <textarea id="searchInput" placeholder="Nhập từ khóa hoặc đoạn câu hỏi..."></textarea>
 
-    <div id="results"></div>
+    <div id="results" class="result-box"></div>
 </div>
 
 <script>
@@ -122,7 +152,7 @@
         const file = e.target.files[0];
         if (!file) return;
         
-        document.getElementById('fileNameDisplay').innerText = "✔️ Đã nhận: " + file.name;
+        document.getElementById('fileNameDisplay').innerText = "✔️ Đang dùng: " + file.name;
         
         const reader = new FileReader();
         reader.onload = function(event) {
@@ -131,9 +161,11 @@
                 const workbook = XLSX.read(data, {type: 'array'});
                 const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
                 dataStore = XLSX.utils.sheet_to_json(firstSheet);
-                if(dataStore.length > 0) alert("Đã nạp " + dataStore.length + " câu hỏi!");
+                if(dataStore.length > 0) {
+                    alert("Đã sẵn sàng! Tìm trong " + dataStore.length + " hàng.");
+                }
             } catch (err) {
-                alert("Lỗi: Không đọc được file này. Hãy dùng file Excel chuẩn.");
+                alert("Lỗi: File không đúng định dạng Excel.");
             }
         };
         reader.readAsArrayBuffer(file);
@@ -146,6 +178,7 @@
 
         if (!keyword || dataStore.length === 0) return;
         
+        // Tìm kiếm trong tất cả các cột
         const filtered = dataStore.filter(item => {
             return Object.values(item).some(val => 
                 String(val).toLowerCase().includes(keyword)
@@ -156,7 +189,15 @@
             const keys = Object.keys(item);
             const div = document.createElement('div');
             div.className = 'item';
-            div.innerHTML = `<div class="ans-text">💡 ${item[keys[1]] || 'Trống'}</div>`;
+            
+            // keys[0] thường là cột Câu hỏi, keys[1] là cột Đáp án
+            const question = item[keys[0]] || '---';
+            const answer = item[keys[1]] || 'Không có đáp án';
+
+            div.innerHTML = `
+                <div class="q-text">Câu hỏi khớp: ${question}</div>
+                <div class="a-text">💡 Đáp án: ${answer}</div>
+            `;
             resultsDiv.appendChild(div);
         });
     });
